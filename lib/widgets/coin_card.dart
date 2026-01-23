@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/coin.dart';
+import '../screens/coin_detail_screen.dart';
 
 class CoinCard extends StatelessWidget {
   final Coin coin;
@@ -20,14 +21,24 @@ class CoinCard extends StatelessWidget {
         ? price.toStringAsFixed(2)
         : price.toStringAsFixed(6);
 
-    return Container(
-      margin: const EdgeInsets.only(right: 12, top: 6, bottom: 6),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3E5F5), // Light pastel purple background
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
+    return InkWell(
+      onTap: () {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (context) => CoinDetailBottomSheet(coinUuid: coin.uuid),
+        );
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(right: 12, top: 6, bottom: 6),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF3E5F5), // Light pastel purple background
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
         children: [
           // Icon
           Container(
@@ -133,6 +144,7 @@ class CoinCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

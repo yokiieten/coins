@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/coins_response.dart';
+import '../models/coin_detail.dart';
 
 class CoinRepository {
   static const String baseUrl = 'https://api.coinranking.com/v2';
@@ -92,7 +93,7 @@ class CoinRepository {
     }
   }
 
-  Future<CoinsResponse> getCoinDetail(String uuid) async {
+  Future<CoinDetail> getCoinDetail(String uuid) async {
     try {
       final uri = Uri.parse('$baseUrl/coin/$uuid');
 
@@ -111,7 +112,13 @@ class CoinRepository {
 
       if (response.statusCode == 200) {
         final jsonData = json.decode(response.body) as Map<String, dynamic>;
-        return CoinsResponse.fromJson(jsonData);
+        if (jsonData['status'] == 'success' && 
+            jsonData['data'] != null && 
+            jsonData['data']['coin'] != null) {
+          return CoinDetail.fromJson(jsonData['data']['coin'] as Map<String, dynamic>);
+        } else {
+          throw Exception('Invalid response format');
+        }
       } else {
         throw Exception('Failed to load coin detail: ${response.statusCode}');
       }
