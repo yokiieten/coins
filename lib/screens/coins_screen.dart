@@ -125,9 +125,34 @@ class _CoinsScreenState extends State<CoinsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'Error: ${state.message}',
-              style: const TextStyle(color: Colors.red),
+            // Error state illustration
+            SizedBox(
+              width: 140,
+              height: 140,
+              child: Image.asset(
+                'assets/images/ic_delete.png',
+                fit: BoxFit.contain,
+              ),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Something went wrong',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32.0),
+              child: Text(
+                state.message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.grey,
+                ),
+              ),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
@@ -557,55 +582,12 @@ Widget _buildEmptySearchState() {
   return Column(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      Container(
+      SizedBox(
         width: 180,
         height: 180,
-        decoration: BoxDecoration(
-          color: const Color(0xFFF3E5F5),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              top: 40,
-              left: 40,
-              child: Icon(
-                Icons.chat_bubble_outline,
-                size: 28,
-                color: Colors.orange[400],
-              ),
-            ),
-            Positioned(
-              top: 36,
-              right: 40,
-              child: Icon(
-                Icons.help_outline,
-                size: 24,
-                color: Colors.amber[600],
-              ),
-            ),
-            Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(32),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Icon(
-                Icons.search_off_rounded,
-                size: 56,
-                color: const Color(0xFF9C27B0),
-              ),
-            ),
-          ],
+        child: Image.asset(
+          'assets/images/ic_empty.png',
+          fit: BoxFit.contain,
         ),
       ),
       const SizedBox(height: 24),
