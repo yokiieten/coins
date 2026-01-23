@@ -215,8 +215,6 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
     }
 
     try {
-      emit(CoinLoading());
-
       // Use API search parameter
       final response = await repository.searchCoins(event.query);
 

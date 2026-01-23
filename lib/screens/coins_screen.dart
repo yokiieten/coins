@@ -94,7 +94,12 @@ class _CoinsScreenState extends State<CoinsScreen> {
   }
 
   void _onSearchChanged(String query) {
-    // ไม่ต้องทำอะไรตอนพิมพ์ แค่เก็บค่าไว้
+    // ยิง search ตลอดเวลาที่มีการพิมพ์ (onChanged)
+    if (query.isEmpty) {
+      context.read<CoinBloc>().add(const ClearSearch());
+    } else {
+      context.read<CoinBloc>().add(SearchCoins(query));
+    }
   }
 
   void _onSearchSubmitted(String query) {
@@ -191,6 +196,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   // Search Bar
                   SearchBarWidget(
                     controller: _searchController,
+                  onChanged: _onSearchChanged,
                     onSubmitted: _onSearchSubmitted,
                     onClear: _onSearchClear,
                   ),
@@ -309,6 +315,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   // Search Bar
                   SearchBarWidget(
                     controller: _searchController,
+                  onChanged: _onSearchChanged,
                     onSubmitted: _onSearchSubmitted,
                     onClear: _onSearchClear,
                   ),
