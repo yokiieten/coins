@@ -93,6 +93,57 @@ class CoinRepository {
     }
   }
 
+  Future<CoinsResponse> searchCoins(String keyword) async {
+    try {
+      final queryParams = <String, String>{
+        'search': keyword,
+        'limit': '50', // Get more results for search
+      };
+
+      final uri = Uri.parse('$baseUrl/coins').replace(
+        queryParameters: queryParams,
+      );
+
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+      };
+
+      if (apiKey.isNotEmpty) {
+        headers['x-access-token'] = apiKey;
+      }
+
+      // Log curl command for debugging
+      _logCurlCommand(uri, headers);
+
+      final response = await http.get(uri, headers: headers);
+
+      if (response.statusCode == 200) {
+        try {
+          final jsonData = json.decode(response.body);
+          if (jsonData is Map<String, dynamic>) {
+            final coinsResponse = CoinsResponse.fromJson(jsonData);
+            
+            if (kDebugMode) {
+              debugPrint('🔍 Search API Response: '
+                  'keyword="$keyword", '
+                  'coins=${coinsResponse.data.coins.length}');
+            }
+            
+            return coinsResponse;
+          } else {
+            throw Exception('Invalid response format');
+          }
+        } catch (e) {
+          throw Exception('Error parsing response: $e');
+        }
+      } else {
+        throw Exception('Failed to search coins: ${response.statusCode} - ${response.body}');
+      }
+    } catch (e) {
+      throw Exception('Error searching coins: $e');
+    }
+  }
+
   Future<CoinDetail> getCoinDetail(String uuid) async {
     try {
       final uri = Uri.parse('$baseUrl/coin/$uuid');

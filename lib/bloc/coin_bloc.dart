@@ -217,31 +217,19 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
     try {
       emit(CoinLoading());
 
-      // Note: API doesn't support search parameter, so we'll do client-side filtering
-      // Load all coins and filter by name/symbol
-      // For better UX, we'll load a larger batch and filter
-      final response = await repository.getCoins(
-        limit: 50,
-        offset: 0,
-      );
+      // Use API search parameter
+      final response = await repository.searchCoins(event.query);
 
-      // Filter coins by name or symbol (case-insensitive)
-      final query = event.query.toLowerCase();
-      final filteredCoins = response.data.coins.where((coin) {
-        return coin.name.toLowerCase().contains(query) ||
-            coin.symbol.toLowerCase().contains(query);
-      }).toList();
-
-          emit(CoinLoaded(
-            coins: filteredCoins,
-            top3Coins: const [],
-            hasMore: false, // Disable pagination for search results
-            nextCursor: null,
-            searchQuery: event.query,
-            isSearching: true,
-            currentOffset: 0,
-            isLoadingMore: false,
-          ));
+      emit(CoinLoaded(
+        coins: response.data.coins,
+        top3Coins: const [],
+        hasMore: false, // Disable pagination for search results
+        nextCursor: null,
+        searchQuery: event.query,
+        isSearching: true,
+        currentOffset: 0,
+        isLoadingMore: false,
+      ));
     } catch (e) {
       emit(CoinError(e.toString()));
     }

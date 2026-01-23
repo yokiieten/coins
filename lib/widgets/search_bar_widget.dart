@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 
 class SearchBarWidget extends StatefulWidget {
   final TextEditingController controller;
-  final Function(String) onChanged;
+  final Function(String)? onChanged;
+  final Function(String)? onSubmitted;
   final VoidCallback? onClear;
 
   const SearchBarWidget({
     super.key,
     required this.controller,
-    required this.onChanged,
+    this.onChanged,
+    this.onSubmitted,
     this.onClear,
   });
 
@@ -45,10 +47,15 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
       child: TextField(
         controller: widget.controller,
         onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
+        textInputAction: TextInputAction.search,
+        textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           hintText: 'Search',
           border: InputBorder.none,
           icon: const Icon(Icons.search, color: Colors.grey),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
           suffixIcon: widget.controller.text.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear, color: Colors.grey),
