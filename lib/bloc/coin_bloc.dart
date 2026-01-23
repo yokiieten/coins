@@ -16,20 +16,22 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
     on<SearchCoins>(_onSearchCoins);
     on<ClearSearch>(_onClearSearch);
     on<RefreshCoins>(_onRefreshCoins);
+    on<AutoRefreshCoins>(_onAutoRefreshCoins);
 
-    // Auto-update timer disabled
-    // _startAutoUpdate();
+    // Start auto-update timer (every 10 seconds)
+    _startAutoUpdate();
   }
 
-  // Auto-update timer disabled
-  // void _startAutoUpdate() {
-  //   _autoUpdateTimer?.cancel();
-  //   _autoUpdateTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
-  //     if (state is CoinLoaded) {
-  //       add(const RefreshCoins());
-  //     }
-  //   });
-  // }
+  /// Auto-update timer: refresh visible coins every 10 seconds
+  /// without touching pagination or scroll state.
+  void _startAutoUpdate() {
+    _autoUpdateTimer?.cancel();
+    _autoUpdateTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+      if (state is CoinLoaded) {
+        add(const AutoRefreshCoins());
+      }
+    });
+  }
 
   Future<void> _onLoadCoins(LoadCoins event, Emitter<CoinState> emit) async {
     try {
@@ -240,10 +242,6 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
 
   Future<void> _onRefreshCoins(
       RefreshCoins event, Emitter<CoinState> emit) async {
-    if (kDebugMode) {
-      debugPrint('🔄 RefreshCoins event triggered (auto-refresh)');
-    }
-    
     if (state is CoinLoaded) {
       final currentState = state as CoinLoaded;
       if (currentState.isSearching) {
@@ -251,40 +249,69 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
         if (currentState.searchQuery != null) {
           add(SearchCoins(currentState.searchQuery!));
         }
-      } else {
-        // Refresh main list - reload first 13 coins to update prices
-        // Note: This is for price updates only, not for loading more coins
-        try {
-          if (kDebugMode) {
-            debugPrint('🔄 Refreshing prices (not loading more)');
-          }
-          final response = await repository.getCoins(limit: 13, offset: 0);
+        return;
+      }
 
-          final allCoins = response.data.coins;
-          final top3Coins = allCoins.take(3).toList();
-          final remainingCoins = allCoins.skip(3).toList();
+      // Pull-to-refresh main list: update all visible coins by UUIDs
+      await _refreshVisibleCoins(currentState, emit, source: 'pull-to-refresh');
+    }
+  }
 
-          // Update existing coins with new prices
-          final updatedCoins = _updateCoinPrices(
-            currentState.coins,
-            remainingCoins,
-          );
-          final updatedTop3 = _updateCoinPrices(
-            currentState.top3Coins,
-            top3Coins,
-          );
+  /// Auto refresh: same behavior as pull-to-refresh but triggered
+  /// by periodic timer. Skips when in searching state.
+  Future<void> _onAutoRefreshCoins(
+      AutoRefreshCoins event, Emitter<CoinState> emit) async {
+    if (state is! CoinLoaded) return;
 
-          emit(CoinLoaded(
-            coins: updatedCoins,
-            top3Coins: updatedTop3,
-            hasMore: response.data.pagination?.hasNextPage ?? false,
-            nextCursor: response.data.pagination?.nextCursor,
-            currentOffset: currentState.currentOffset, // Keep current offset
-            isLoadingMore: false,
-          ));
-        } catch (e) {
-          // Silently fail on auto-refresh to avoid disrupting user experience
-        }
+    final currentState = state as CoinLoaded;
+    if (currentState.isSearching) {
+      // Do not auto-refresh while user is searching
+      return;
+    }
+
+    await _refreshVisibleCoins(currentState, emit, source: 'auto-refresh');
+  }
+
+  /// Shared logic to refresh currently visible coins (top3 + list)
+  /// using the Coinranking `uuids[]` filter, while preserving
+  /// pagination state (`hasMore`, `nextCursor`, `currentOffset`).
+  Future<void> _refreshVisibleCoins(
+    CoinLoaded currentState,
+    Emitter<CoinState> emit, {
+    required String source,
+  }) async {
+    try {
+      final allCoins = [...currentState.top3Coins, ...currentState.coins];
+      if (allCoins.isEmpty) return;
+
+      final uuids = allCoins.map((c) => c.uuid).toSet().toList();
+
+      if (kDebugMode) {
+        debugPrint('🔄 $source: refreshing ${uuids.length} coins by UUIDs');
+      }
+
+      final response = await repository.getCoinsByUuids(uuids);
+      final refreshedCoins = response.data.coins;
+
+      // Update prices/details while preserving pagination-related fields
+      final updatedTop3 = _updateCoinPrices(
+        currentState.top3Coins,
+        refreshedCoins,
+      );
+      final updatedCoins = _updateCoinPrices(
+        currentState.coins,
+        refreshedCoins,
+      );
+
+      emit(currentState.copyWith(
+        coins: updatedCoins,
+        top3Coins: updatedTop3,
+        // Keep hasMore, nextCursor, currentOffset, isLoadingMore as-is
+      ));
+    } catch (e) {
+      // Fail silently to avoid disrupting user experience
+      if (kDebugMode) {
+        debugPrint('⚠️ $source failed: $e');
       }
     }
   }

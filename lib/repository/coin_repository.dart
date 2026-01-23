@@ -93,6 +93,60 @@ class CoinRepository {
     }
   }
 
+  /// Get latest data for a specific list of coin UUIDs.
+  /// This uses the `uuids[]` filter from the Coinranking API:
+  /// https://coinranking.com/api/documentation/coins/coins
+  Future<CoinsResponse> getCoinsByUuids(List<String> uuids) async {
+    if (uuids.isEmpty) {
+      throw Exception('UUID list cannot be empty');
+    }
+
+    try {
+      // Build query string manually to support repeated `uuids[]` keys
+      final encodedUuids = uuids.map(Uri.encodeQueryComponent).toList();
+      final query = encodedUuids.map((u) => 'uuids[]=$u').join('&');
+      final uri = Uri.parse('$baseUrl/coins?$query');
+
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+      };
+
+      if (apiKey.isNotEmpty) {
+        headers['x-access-token'] = apiKey;
+      }
+
+      _logCurlCommand(uri, headers);
+
+      final response = await http.get(uri, headers: headers);
+
+      if (response.statusCode == 200) {
+        try {
+          final jsonData = json.decode(response.body);
+          if (jsonData is Map<String, dynamic>) {
+            final coinsResponse = CoinsResponse.fromJson(jsonData);
+
+            if (kDebugMode) {
+              debugPrint('🔄 UUID refresh API Response: '
+                  'requested=${uuids.length}, '
+                  'returned=${coinsResponse.data.coins.length}');
+            }
+
+            return coinsResponse;
+          } else {
+            throw Exception('Invalid response format');
+          }
+        } catch (e) {
+          throw Exception('Error parsing response: $e');
+        }
+      } else {
+        throw Exception('Failed to refresh coins by UUIDs: '
+            '${response.statusCode} - ${response.body}');
+      }
+    } catch (e) {
+      throw Exception('Error fetching coins by UUIDs: $e');
+    }
+  }
+
   Future<CoinsResponse> searchCoins(String keyword) async {
     try {
       final queryParams = <String, String>{

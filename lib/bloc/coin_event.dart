@@ -36,3 +36,7 @@ class ClearSearch extends CoinEvent {
 class RefreshCoins extends CoinEvent {
   const RefreshCoins();
 }
+
+class AutoRefreshCoins extends CoinEvent {
+  const AutoRefreshCoins();
+}
