@@ -395,14 +395,17 @@ class _CoinsScreenState extends State<CoinsScreen> {
                         ),
                       ),
                     ),
-                    // Coins List (vertical)
-                    ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: state.coins.length,
-                      itemBuilder: (context, index) {
-                        return CoinCard(coin: state.coins[index]);
-                      },
+                    // Coins List (vertical, equal left/right padding)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: state.coins.length,
+                        itemBuilder: (context, index) {
+                          return CoinCard(coin: state.coins[index]);
+                        },
+                      ),
                     ),
                     // Loading indicator at the bottom
                     if (state.hasMore)

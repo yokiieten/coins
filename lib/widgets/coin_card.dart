@@ -38,7 +38,8 @@ class CoinCard extends StatelessWidget {
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        margin: const EdgeInsets.only(right: 12, top: 6, bottom: 6),
+        // Vertical spacing only; horizontal spacing handled by parent padding
+        margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           // Item background color from design
