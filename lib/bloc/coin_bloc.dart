@@ -17,18 +17,19 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
     on<ClearSearch>(_onClearSearch);
     on<RefreshCoins>(_onRefreshCoins);
 
-    // Start auto-update timer
-    _startAutoUpdate();
+    // Auto-update timer disabled
+    // _startAutoUpdate();
   }
 
-  void _startAutoUpdate() {
-    _autoUpdateTimer?.cancel();
-    _autoUpdateTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
-      if (state is CoinLoaded) {
-        add(const RefreshCoins());
-      }
-    });
-  }
+  // Auto-update timer disabled
+  // void _startAutoUpdate() {
+  //   _autoUpdateTimer?.cancel();
+  //   _autoUpdateTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+  //     if (state is CoinLoaded) {
+  //       add(const RefreshCoins());
+  //     }
+  //   });
+  // }
 
   Future<void> _onLoadCoins(LoadCoins event, Emitter<CoinState> emit) async {
     try {
@@ -82,6 +83,7 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
         hasMore: hasMore,
         nextCursor: nextCursor,
         currentOffset: 13, // Total coins loaded from API
+        isLoadingMore: false,
       ));
     } catch (e) {
       emit(CoinError(e.toString()));
@@ -100,9 +102,18 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
       if (kDebugMode) {
         debugPrint('📊 Current state: hasMore=${currentState.hasMore}, '
             'isSearching=${currentState.isSearching}, '
+            'isLoadingMore=${currentState.isLoadingMore}, '
             'coinsCount=${currentState.coins.length}, '
             'nextCursor=${currentState.nextCursor != null ? "exists" : "null"}, '
             'currentOffset=${currentState.currentOffset}');
+      }
+      
+      // Prevent duplicate API calls - check if already loading
+      if (currentState.isLoadingMore) {
+        if (kDebugMode) {
+          debugPrint('⏸️ Already loading more coins, ignoring duplicate request');
+        }
+        return;
       }
       
       if (!currentState.hasMore || 
@@ -117,6 +128,9 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
       }
 
       try {
+        // Set loading flag to prevent duplicate requests
+        emit(currentState.copyWith(isLoadingMore: true));
+        
         // Always prefer cursor-based pagination (recommended by API)
         // If cursor is not available, use offset-based pagination
         if (kDebugMode) {
@@ -143,7 +157,10 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
           if (kDebugMode) {
             debugPrint('⚠️ No more coins to load');
           }
-          emit(currentState.copyWith(hasMore: false));
+          emit(currentState.copyWith(
+            hasMore: false,
+            isLoadingMore: false, // Reset loading flag
+          ));
           return;
         }
 
@@ -178,8 +195,13 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
           hasMore: hasMore,
           nextCursor: pagination?.nextCursor,
           currentOffset: newOffset,
+          isLoadingMore: false, // Reset loading flag after success
         ));
       } catch (e) {
+        // Reset loading flag on error
+        if (state is CoinLoaded) {
+          emit((state as CoinLoaded).copyWith(isLoadingMore: false));
+        }
         emit(CoinError(e.toString()));
       }
     }
@@ -210,15 +232,16 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
             coin.symbol.toLowerCase().contains(query);
       }).toList();
 
-      emit(CoinLoaded(
-        coins: filteredCoins,
-        top3Coins: const [],
-        hasMore: false, // Disable pagination for search results
-        nextCursor: null,
-        searchQuery: event.query,
-        isSearching: true,
-        currentOffset: 0,
-      ));
+          emit(CoinLoaded(
+            coins: filteredCoins,
+            top3Coins: const [],
+            hasMore: false, // Disable pagination for search results
+            nextCursor: null,
+            searchQuery: event.query,
+            isSearching: true,
+            currentOffset: 0,
+            isLoadingMore: false,
+          ));
     } catch (e) {
       emit(CoinError(e.toString()));
     }
@@ -271,6 +294,7 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
             hasMore: response.data.pagination?.hasNextPage ?? false,
             nextCursor: response.data.pagination?.nextCursor,
             currentOffset: currentState.currentOffset, // Keep current offset
+            isLoadingMore: false,
           ));
         } catch (e) {
           // Silently fail on auto-refresh to avoid disrupting user experience

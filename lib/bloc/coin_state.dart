@@ -20,6 +20,7 @@ class CoinLoaded extends CoinState {
   final String? searchQuery;
   final bool isSearching;
   final int currentOffset;
+  final bool isLoadingMore;
 
   const CoinLoaded({
     required this.coins,
@@ -29,6 +30,7 @@ class CoinLoaded extends CoinState {
     this.searchQuery,
     this.isSearching = false,
     this.currentOffset = 0,
+    this.isLoadingMore = false,
   });
 
   CoinLoaded copyWith({
@@ -39,6 +41,7 @@ class CoinLoaded extends CoinState {
     String? searchQuery,
     bool? isSearching,
     int? currentOffset,
+    bool? isLoadingMore,
   }) {
     return CoinLoaded(
       coins: coins ?? this.coins,
@@ -48,6 +51,7 @@ class CoinLoaded extends CoinState {
       searchQuery: searchQuery ?? this.searchQuery,
       isSearching: isSearching ?? this.isSearching,
       currentOffset: currentOffset ?? this.currentOffset,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
     );
   }
 
@@ -60,6 +64,7 @@ class CoinLoaded extends CoinState {
         searchQuery,
         isSearching,
         currentOffset,
+        isLoadingMore,
       ];
 }
 

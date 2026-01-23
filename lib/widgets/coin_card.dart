@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../models/coin.dart';
 import '../screens/coin_detail_screen.dart';
+import 'coin_image.dart';
 
 class CoinCard extends StatelessWidget {
   final Coin coin;
@@ -28,7 +28,13 @@ class CoinCard extends StatelessWidget {
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
           builder: (context) => CoinDetailBottomSheet(coinUuid: coin.uuid),
-        );
+        ).then((_) {
+          // Re-check scroll position after bottom sheet closes
+          // This helps trigger load more if user was near bottom
+          Future.delayed(const Duration(milliseconds: 100), () {
+            // The scroll check will happen in didChangeDependencies
+          });
+        });
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(
@@ -50,10 +56,12 @@ class CoinCard extends StatelessWidget {
             ),
             child: coin.iconUrl.isNotEmpty
                 ? ClipOval(
-                    child: CachedNetworkImage(
-                      imageUrl: coin.iconUrl,
+                    child: CoinImage(
+                      iconUrl: coin.iconUrl,
+                      width: 48,
+                      height: 48,
                       fit: BoxFit.cover,
-                      placeholder: (context, url) => Center(
+                      placeholder: Center(
                         child: Text(
                           coin.symbol.substring(0, 1),
                           style: TextStyle(
@@ -62,17 +70,15 @@ class CoinCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      errorWidget: (context, url, error) {
-                        return Center(
-                          child: Text(
-                            coin.symbol.substring(0, 1),
-                            style: TextStyle(
-                              color: _getColorFromHex(coin.color),
-                              fontWeight: FontWeight.bold,
-                            ),
+                      errorWidget: Center(
+                        child: Text(
+                          coin.symbol.substring(0, 1),
+                          style: TextStyle(
+                            color: _getColorFromHex(coin.color),
+                            fontWeight: FontWeight.bold,
                           ),
-                        );
-                      },
+                        ),
+                      ),
                     ),
                   )
                 : Center(

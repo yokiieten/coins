@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../bloc/coin_bloc.dart';
 import '../bloc/coin_event.dart';
 import '../bloc/coin_state.dart';
@@ -9,7 +8,9 @@ import '../widgets/top_3_coins_widget.dart';
 import '../widgets/coin_card.dart';
 import '../widgets/coin_card_compact.dart';
 import '../widgets/search_bar_widget.dart';
+import '../widgets/coin_image.dart';
 import '../models/coin.dart';
+import '../screens/coin_detail_screen.dart';
 
 class CoinsScreen extends StatefulWidget {
   const CoinsScreen({super.key});
@@ -21,7 +22,6 @@ class CoinsScreen extends StatefulWidget {
 class _CoinsScreenState extends State<CoinsScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  bool _isLoadingMore = false;
 
   @override
   void initState() {
@@ -31,6 +31,17 @@ class _CoinsScreenState extends State<CoinsScreen> {
       debugPrint('✅ ScrollController listener added');
     }
     context.read<CoinBloc>().add(const LoadCoins());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Re-check scroll position after returning from bottom sheet
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _onScroll();
+      }
+    });
   }
 
   void _onScroll() {
@@ -47,36 +58,36 @@ class _CoinsScreenState extends State<CoinsScreen> {
 
     // Log scroll info when near bottom
     if (kDebugMode && distanceFromBottom < 500) {
+      final state = context.read<CoinBloc>().state;
+      final isLoadingMore = state is CoinLoaded ? state.isLoadingMore : false;
       debugPrint('📜 Scroll: distanceFromBottom=${distanceFromBottom.toStringAsFixed(1)}, '
           'maxScroll=${maxScroll.toStringAsFixed(1)}, '
           'currentScroll=${currentScroll.toStringAsFixed(1)}, '
-          'isLoadingMore=$_isLoadingMore');
+          'isLoadingMore=$isLoadingMore');
     }
 
     // Trigger load more when within 300 pixels of bottom
-    if (distanceFromBottom < 300 && 
-        !_isLoadingMore && 
-        maxScroll > 0) {
+    if (distanceFromBottom < 300 && maxScroll > 0) {
       final state = context.read<CoinBloc>().state;
       
       if (state is CoinLoaded && 
           state.hasMore && 
-          !state.isSearching) {
+          !state.isSearching &&
+          !state.isLoadingMore) { // Check isLoadingMore from state instead of local flag
         if (kDebugMode) {
           debugPrint('🚀 Triggering LoadMoreCoins: '
               'coins=${state.coins.length}, '
               'hasMore=${state.hasMore}, '
+              'isLoadingMore=${state.isLoadingMore}, '
               'nextCursor=${state.nextCursor != null ? "exists" : "null"}');
         }
-        setState(() {
-          _isLoadingMore = true;
-        });
         context.read<CoinBloc>().add(const LoadMoreCoins());
       } else if (kDebugMode && distanceFromBottom < 350) {
         debugPrint('❌ Cannot load more: '
             'state=${state.runtimeType}, '
             'hasMore=${state is CoinLoaded ? state.hasMore : "N/A"}, '
             'isSearching=${state is CoinLoaded ? state.isSearching : "N/A"}, '
+            'isLoadingMore=${state is CoinLoaded ? state.isLoadingMore : "N/A"}, '
             'coinsCount=${state is CoinLoaded ? state.coins.length : "N/A"}');
       }
     }
@@ -135,10 +146,17 @@ class _CoinsScreenState extends State<CoinsScreen> {
         // Landscape: Single scrollable view with all content
         return RefreshIndicator(
           onRefresh: _onRefresh,
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            scrollDirection: Axis.vertical,
-            physics: const AlwaysScrollableScrollPhysics(),
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (ScrollNotification notification) {
+              if (notification is ScrollUpdateNotification) {
+                _onScroll();
+              }
+              return false;
+            },
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              scrollDirection: Axis.vertical,
+              physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
               children: [
                 // Search Bar
@@ -210,10 +228,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                         final horizontalController = notification.metrics;
                         if (horizontalController.pixels >= 
                             horizontalController.maxScrollExtent - 100) {
-                          if (state.hasMore && !_isLoadingMore && !state.isSearching) {
-                            setState(() {
-                              _isLoadingMore = true;
-                            });
+                          if (state.hasMore && !state.isLoadingMore && !state.isSearching) {
                             context.read<CoinBloc>().add(const LoadMoreCoins());
                           }
                         }
@@ -246,16 +261,24 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   ),
               ],
             ),
+            ),
           ),
         );
       } else {
         // Portrait: Single scrollable view with all content
         return RefreshIndicator(
           onRefresh: _onRefresh,
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: Column(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (ScrollNotification notification) {
+              if (notification is ScrollUpdateNotification) {
+                _onScroll();
+              }
+              return false;
+            },
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Column(
               children: [
                 // Search Bar
                 SearchBarWidget(
@@ -335,6 +358,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   ),
               ],
             ),
+            ),
           ),
         );
       }
@@ -349,102 +373,128 @@ class _CoinsScreenState extends State<CoinsScreen> {
     final changeValue = double.tryParse(coin.change) ?? 0.0;
     final isPositive = changeValue >= 0;
 
-    return Container(
-      width: 120,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3E5F5),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Icon
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: _getColorFromHex(coin.color),
-              shape: BoxShape.circle,
-            ),
-            child: coin.iconUrl.isNotEmpty
-                ? ClipOval(
-                    child: CachedNetworkImage(
-                      imageUrl: coin.iconUrl,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Center(
-                        child: Text(
-                          coin.symbol.substring(0, 1),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+    return InkWell(
+      onTap: () {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (context) => CoinDetailBottomSheet(coinUuid: coin.uuid),
+        ).then((_) {
+          // Re-check scroll position after bottom sheet closes
+          Future.delayed(const Duration(milliseconds: 100), () {
+            // The scroll check will happen in didChangeDependencies
+          });
+        });
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 120,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF3E5F5),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Coin Image - Larger and more prominent
+            Container(
+              width: 70,
+              height: 70,
+              decoration: BoxDecoration(
+                color: _getColorFromHex(coin.color).withOpacity(0.1),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: _getColorFromHex(coin.color).withOpacity(0.2),
+                    blurRadius: 8,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
+              child: coin.iconUrl.isNotEmpty
+                  ? ClipOval(
+                      child: CoinImage(
+                        iconUrl: coin.iconUrl,
+                        width: 70,
+                        height: 70,
+                        fit: BoxFit.cover,
+                        placeholder: Center(
+                          child: Text(
+                            coin.symbol.substring(0, 1),
+                            style: TextStyle(
+                              color: _getColorFromHex(coin.color),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 24,
+                            ),
+                          ),
+                        ),
+                        errorWidget: Center(
+                          child: Text(
+                            coin.symbol.substring(0, 1),
+                            style: TextStyle(
+                              color: _getColorFromHex(coin.color),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 24,
+                            ),
                           ),
                         ),
                       ),
-                      errorWidget: (context, url, error) {
-                        return Center(
-                          child: Text(
-                            coin.symbol.substring(0, 1),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  )
-                : Center(
-                    child: Text(
-                      coin.symbol.substring(0, 1),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                    )
+                  : Center(
+                      child: Text(
+                        coin.symbol.substring(0, 1),
+                        style: TextStyle(
+                          color: _getColorFromHex(coin.color),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 24,
+                        ),
                       ),
                     ),
-                  ),
-          ),
-          const SizedBox(height: 8),
-          // Symbol
-          Text(
-            coin.symbol,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
             ),
-          ),
-          const SizedBox(height: 2),
-          // Name
-          Text(
-            coin.name,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey[600],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 8),
-          // Change percentage badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: isPositive 
-                  ? const Color(0xFF4CAF50)
-                  : const Color(0xFFF44336),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              '${isPositive ? '+' : ''}${changeValue.toStringAsFixed(1)}%',
+            const SizedBox(height: 8),
+            // Symbol
+            Text(
+              coin.symbol,
               style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
+                fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            // Name
+            Text(
+              coin.name,
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.grey[600],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 8),
+            // Change percentage badge
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: isPositive 
+                    ? const Color(0xFF4CAF50)
+                    : const Color(0xFFF44336),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '${isPositive ? '+' : ''}${changeValue.toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -480,11 +530,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
       ),
       body: BlocListener<CoinBloc, CoinState>(
         listener: (context, state) {
-          if (state is CoinLoaded) {
-            setState(() {
-              _isLoadingMore = false;
-            });
-          }
+          // State is managed in the bloc, no need to update local flag
         },
         child: BlocBuilder<CoinBloc, CoinState>(
           builder: (context, state) {

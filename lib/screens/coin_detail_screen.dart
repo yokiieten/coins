@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../models/coin_detail.dart';
 import '../models/coin_link.dart';
 import '../repository/coin_repository.dart';
+import '../widgets/coin_image.dart';
 import 'webview_screen.dart';
 
 class CoinDetailBottomSheet extends StatefulWidget {
@@ -202,10 +202,12 @@ class _CoinDetailBottomSheetState extends State<CoinDetailBottomSheet> {
                       ),
                       child: coin.iconUrl.isNotEmpty
                           ? ClipOval(
-                              child: CachedNetworkImage(
-                                imageUrl: coin.iconUrl,
+                              child: CoinImage(
+                                iconUrl: coin.iconUrl,
+                                width: 64,
+                                height: 64,
                                 fit: BoxFit.cover,
-                                placeholder: (context, url) => Center(
+                                placeholder: Center(
                                   child: Text(
                                     coin.symbol.substring(0, 1),
                                     style: TextStyle(
@@ -215,7 +217,7 @@ class _CoinDetailBottomSheetState extends State<CoinDetailBottomSheet> {
                                     ),
                                   ),
                                 ),
-                                errorWidget: (context, url, error) => Center(
+                                errorWidget: Center(
                                   child: Text(
                                     coin.symbol.substring(0, 1),
                                     style: TextStyle(

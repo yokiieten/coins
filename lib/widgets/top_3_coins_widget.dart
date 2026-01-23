@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../models/coin.dart';
+import 'coin_image.dart';
 
 class Top3CoinsWidget extends StatelessWidget {
   final List<Coin> coins;
@@ -88,10 +88,12 @@ class _TopCoinCard extends StatelessWidget {
             ),
             child: coin.iconUrl.isNotEmpty
                 ? ClipOval(
-                    child: CachedNetworkImage(
-                      imageUrl: coin.iconUrl,
+                    child: CoinImage(
+                      iconUrl: coin.iconUrl,
+                      width: 50,
+                      height: 50,
                       fit: BoxFit.cover,
-                      placeholder: (context, url) => Center(
+                      placeholder: Center(
                         child: Text(
                           coin.symbol.substring(0, 1),
                           style: const TextStyle(
@@ -100,17 +102,15 @@ class _TopCoinCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      errorWidget: (context, url, error) {
-                        return Center(
-                          child: Text(
-                            coin.symbol.substring(0, 1),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
+                      errorWidget: Center(
+                        child: Text(
+                          coin.symbol.substring(0, 1),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
                           ),
-                        );
-                      },
+                        ),
+                      ),
                     ),
                   )
                 : Center(

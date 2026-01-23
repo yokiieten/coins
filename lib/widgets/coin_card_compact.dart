@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../models/coin.dart';
+import 'coin_image.dart';
 
 class CoinCardCompact extends StatelessWidget {
   final Coin coin;
@@ -42,10 +42,12 @@ class CoinCardCompact extends StatelessWidget {
                 ),
                 child: coin.iconUrl.isNotEmpty
                     ? ClipOval(
-                        child: CachedNetworkImage(
-                          imageUrl: coin.iconUrl,
+                        child: CoinImage(
+                          iconUrl: coin.iconUrl,
+                          width: 32,
+                          height: 32,
                           fit: BoxFit.cover,
-                          placeholder: (context, url) => Center(
+                          placeholder: Center(
                             child: Text(
                               coin.symbol.substring(0, 1),
                               style: TextStyle(
@@ -55,18 +57,16 @@ class CoinCardCompact extends StatelessWidget {
                               ),
                             ),
                           ),
-                          errorWidget: (context, url, error) {
-                            return Center(
-                              child: Text(
-                                coin.symbol.substring(0, 1),
-                                style: TextStyle(
-                                  color: _getColorFromHex(coin.color),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
+                          errorWidget: Center(
+                            child: Text(
+                              coin.symbol.substring(0, 1),
+                              style: TextStyle(
+                                color: _getColorFromHex(coin.color),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
                               ),
-                            );
-                          },
+                            ),
+                          ),
                         ),
                       )
                     : Center(
