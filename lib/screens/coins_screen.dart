@@ -218,37 +218,23 @@ class _CoinsScreenState extends State<CoinsScreen> {
                       ),
                     ),
                   ),
-                        // Horizontal scrollable coins list
-                SizedBox(
-                  height: 200, // Fixed height for horizontal list
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      if (notification is ScrollEndNotification) {
-                        // Check if we need to load more when scrolling horizontally
-                        final horizontalController = notification.metrics;
-                        if (horizontalController.pixels >= 
-                            horizontalController.maxScrollExtent - 100) {
-                          if (state.hasMore && !state.isLoadingMore && !state.isSearching) {
-                            context.read<CoinBloc>().add(const LoadMoreCoins());
-                          }
-                        }
-                      }
-                      return false;
-                    },
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: state.coins.length + (state.hasMore ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (index >= state.coins.length) {
-                          return const SizedBox.shrink();
-                        }
-                        return SizedBox(
-                          width: 300,
-                          child: CoinCard(coin: state.coins[index]),
-                        );
-                      },
+                // Grid coins list (3 items per row, vertical scroll)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      // ทำให้สัดส่วนใกล้เคียงการ์ดเดิมที่เป็นแนวนอน
+                      childAspectRatio: 2.6,
                     ),
+                    itemCount: state.coins.length,
+                    itemBuilder: (context, index) {
+                      return CoinCard(coin: state.coins[index]);
+                    },
                   ),
                 ),
                 // Loading indicator at the bottom
