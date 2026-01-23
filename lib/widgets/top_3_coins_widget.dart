@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../models/coin.dart';
-import 'coin_image.dart';
 
 class Top3CoinsWidget extends StatelessWidget {
   final List<Coin> coins;
@@ -21,21 +21,11 @@ class Top3CoinsWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          RichText(
-            text: const TextSpan(
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-              ),
-              children: [
-                TextSpan(text: 'Top '),
-                TextSpan(
-                  text: '3',
-                  style: TextStyle(color: Color(0xFF9C27B0)), // Purple color
-                ),
-                TextSpan(text: ' rank crypto'),
-              ],
+          const Text(
+            'Top 3 rank crypto',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 12),
@@ -71,12 +61,19 @@ class _TopCoinCard extends StatelessWidget {
       margin: const EdgeInsets.only(right: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3E5F5), // Light pastel purple background
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            spreadRadius: 1,
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
         children: [
           // Icon
           Container(
@@ -88,12 +85,10 @@ class _TopCoinCard extends StatelessWidget {
             ),
             child: coin.iconUrl.isNotEmpty
                 ? ClipOval(
-                    child: CoinImage(
-                      iconUrl: coin.iconUrl,
-                      width: 50,
-                      height: 50,
+                    child: CachedNetworkImage(
+                      imageUrl: coin.iconUrl,
                       fit: BoxFit.cover,
-                      placeholder: Center(
+                      placeholder: (context, url) => Center(
                         child: Text(
                           coin.symbol.substring(0, 1),
                           style: const TextStyle(
@@ -102,15 +97,17 @@ class _TopCoinCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      errorWidget: Center(
-                        child: Text(
-                          coin.symbol.substring(0, 1),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                      errorWidget: (context, url, error) {
+                        return Center(
+                          child: Text(
+                            coin.symbol.substring(0, 1),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   )
                 : Center(
@@ -144,19 +141,17 @@ class _TopCoinCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 8),
-          // Change percentage badge
+          // Change percentage
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: isPositive 
-                  ? const Color(0xFF4CAF50) // Bright green for positive
-                  : const Color(0xFFF44336), // Bright red for negative
+              color: changeColor.withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               '${isPositive ? '+' : ''}${changeValue.toStringAsFixed(1)}%',
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: changeColor,
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
