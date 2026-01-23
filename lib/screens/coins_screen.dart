@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../bloc/coin_bloc.dart';
 import '../bloc/coin_event.dart';
 import '../bloc/coin_state.dart';
@@ -8,6 +9,7 @@ import '../widgets/top_3_coins_widget.dart';
 import '../widgets/coin_card.dart';
 import '../widgets/coin_card_compact.dart';
 import '../widgets/search_bar_widget.dart';
+import '../models/coin.dart';
 
 class CoinsScreen extends StatefulWidget {
   const CoinsScreen({super.key});
@@ -96,7 +98,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
     context.read<CoinBloc>().add(const RefreshCoins());
   }
 
-  Widget _buildCoinsList(CoinState state, bool isLandscape) {
+  Widget _buildContent(CoinState state, bool isLandscape) {
     if (state is CoinLoading) {
       return const Center(
         child: CircularProgressIndicator(),
@@ -129,55 +131,331 @@ class _CoinsScreenState extends State<CoinsScreen> {
         debugPrint('📋 Building list: coins=${state.coins.length}, hasMore=${state.hasMore}');
       }
       
-      return RefreshIndicator(
-        onRefresh: _onRefresh,
-        child: isLandscape
-            ? GridView.builder(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    childAspectRatio: 2.5,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemCount: state.coins.length + (state.hasMore ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index >= state.coins.length) {
-                      return state.hasMore
-                          ? const Center(
-                              child: CircularProgressIndicator(),
-                            )
-                          : const SizedBox.shrink();
-                    }
-                    return CoinCardCompact(coin: state.coins[index]);
-                  },
-                )
-            : ListView.builder(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  itemCount: state.coins.length + (state.hasMore ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index >= state.coins.length) {
-                      return state.hasMore
-                          ? const Padding(
-                              padding: EdgeInsets.all(16.0),
-                              child: Center(
-                                child: CircularProgressIndicator(),
+      if (isLandscape) {
+        // Landscape: Single scrollable view with all content
+        return RefreshIndicator(
+          onRefresh: _onRefresh,
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            scrollDirection: Axis.vertical,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              children: [
+                // Search Bar
+                SearchBarWidget(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  onClear: _onSearchClear,
+                ),
+                // Top 3 Coins (centered, only show when not searching)
+                if (!state.isSearching && state.top3Coins.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Column(
+                      children: [
+                        RichText(
+                          text: const TextSpan(
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                            children: [
+                              TextSpan(text: 'Top '),
+                              TextSpan(
+                                text: '3',
+                                style: TextStyle(color: Color(0xFF9C27B0)),
                               ),
-                            )
-                          : const SizedBox.shrink();
-                    }
+                              TextSpan(text: ' rank crypto'),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: state.top3Coins.map((coin) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: _buildTop3Card(coin),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                // Section Title
+                if (!state.isSearching)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Buy, sell and hold crypto',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                        // Horizontal scrollable coins list
+                SizedBox(
+                  height: 200, // Fixed height for horizontal list
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification is ScrollEndNotification) {
+                        // Check if we need to load more when scrolling horizontally
+                        final horizontalController = notification.metrics;
+                        if (horizontalController.pixels >= 
+                            horizontalController.maxScrollExtent - 100) {
+                          if (state.hasMore && !_isLoadingMore && !state.isSearching) {
+                            setState(() {
+                              _isLoadingMore = true;
+                            });
+                            context.read<CoinBloc>().add(const LoadMoreCoins());
+                          }
+                        }
+                      }
+                      return false;
+                    },
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: state.coins.length + (state.hasMore ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index >= state.coins.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return SizedBox(
+                          width: 300,
+                          child: CoinCard(coin: state.coins[index]),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                // Loading indicator at the bottom
+                if (state.hasMore)
+                  const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      } else {
+        // Portrait: Single scrollable view with all content
+        return RefreshIndicator(
+          onRefresh: _onRefresh,
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              children: [
+                // Search Bar
+                SearchBarWidget(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  onClear: _onSearchClear,
+                ),
+                // Top 3 Coins (centered, only show when not searching)
+                if (!state.isSearching && state.top3Coins.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Column(
+                      children: [
+                        RichText(
+                          text: const TextSpan(
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black,
+                            ),
+                            children: [
+                              TextSpan(text: 'Top '),
+                              TextSpan(
+                                text: '3',
+                                style: TextStyle(color: Color(0xFF9C27B0)),
+                              ),
+                              TextSpan(text: ' rank crypto'),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: state.top3Coins.map((coin) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: _buildTop3Card(coin),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                // Section Title
+                if (!state.isSearching)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Buy, sell and hold crypto',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                // Coins List (vertical)
+                ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: state.coins.length,
+                  itemBuilder: (context, index) {
                     return CoinCard(coin: state.coins[index]);
                   },
                 ),
-      );
+                // Loading indicator at the bottom
+                if (state.hasMore)
+                  const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
     }
 
     return const Center(
       child: CircularProgressIndicator(),
     );
+  }
+
+  Widget _buildTop3Card(Coin coin) {
+    final changeValue = double.tryParse(coin.change) ?? 0.0;
+    final isPositive = changeValue >= 0;
+
+    return Container(
+      width: 120,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3E5F5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Icon
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: _getColorFromHex(coin.color),
+              shape: BoxShape.circle,
+            ),
+            child: coin.iconUrl.isNotEmpty
+                ? ClipOval(
+                    child: CachedNetworkImage(
+                      imageUrl: coin.iconUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => Center(
+                        child: Text(
+                          coin.symbol.substring(0, 1),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      errorWidget: (context, url, error) {
+                        return Center(
+                          child: Text(
+                            coin.symbol.substring(0, 1),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                : Center(
+                    child: Text(
+                      coin.symbol.substring(0, 1),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 8),
+          // Symbol
+          Text(
+            coin.symbol,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          // Name
+          Text(
+            coin.name,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey[600],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 8),
+          // Change percentage badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: isPositive 
+                  ? const Color(0xFF4CAF50)
+                  : const Color(0xFFF44336),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '${isPositive ? '+' : ''}${changeValue.toStringAsFixed(1)}%',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _getColorFromHex(String hexColor) {
+    try {
+      final hex = hexColor.replaceAll('#', '');
+      return Color(int.parse('FF$hex', radix: 16));
+    } catch (e) {
+      return Colors.grey;
+    }
   }
 
   @override
@@ -193,11 +471,11 @@ class _CoinsScreenState extends State<CoinsScreen> {
     final isLandscape = orientation == Orientation.landscape;
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: Colors.white, // White background
       appBar: AppBar(
         title: const Text('Coins'),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
         elevation: 0,
       ),
       body: BlocListener<CoinBloc, CoinState>(
@@ -210,40 +488,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
         },
         child: BlocBuilder<CoinBloc, CoinState>(
           builder: (context, state) {
-            return Column(
-              children: [
-                // Search Bar (fixed at top)
-                SearchBarWidget(
-                  controller: _searchController,
-                  onChanged: _onSearchChanged,
-                  onClear: _onSearchClear,
-                ),
-                // Top 3 Coins (fixed, only show when not searching)
-                if (state is CoinLoaded &&
-                    !state.isSearching &&
-                    state.top3Coins.isNotEmpty)
-                  Top3CoinsWidget(coins: state.top3Coins),
-                // Section Title (fixed)
-                if (state is CoinLoaded && !state.isSearching)
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Buy, sell and hold crypto',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                // Coins List (scrollable)
-                Expanded(
-                  child: _buildCoinsList(state, isLandscape),
-                ),
-              ],
-            );
+            return _buildContent(state, isLandscape);
           },
         ),
       ),

@@ -21,11 +21,21 @@ class Top3CoinsWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Top 3 rank crypto',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+          RichText(
+            text: const TextSpan(
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.black,
+              ),
+              children: [
+                TextSpan(text: 'Top '),
+                TextSpan(
+                  text: '3',
+                  style: TextStyle(color: Color(0xFF9C27B0)), // Purple color
+                ),
+                TextSpan(text: ' rank crypto'),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -61,19 +71,12 @@ class _TopCoinCard extends StatelessWidget {
       margin: const EdgeInsets.only(right: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFFF3E5F5), // Light pastel purple background
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           // Icon
           Container(
@@ -141,17 +144,19 @@ class _TopCoinCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 8),
-          // Change percentage
+          // Change percentage badge
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: changeColor.withOpacity(0.1),
+              color: isPositive 
+                  ? const Color(0xFF4CAF50) // Bright green for positive
+                  : const Color(0xFFF44336), // Bright red for negative
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               '${isPositive ? '+' : ''}${changeValue.toStringAsFixed(1)}%',
-              style: TextStyle(
-                color: changeColor,
+              style: const TextStyle(
+                color: Colors.white,
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),

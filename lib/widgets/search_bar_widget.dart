@@ -39,7 +39,7 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.grey[100],
+        color: Colors.grey[200], // Light gray background
         borderRadius: BorderRadius.circular(12),
       ),
       child: TextField(
