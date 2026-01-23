@@ -200,11 +200,18 @@ class _CoinsScreenState extends State<CoinsScreen> {
                     onSubmitted: _onSearchSubmitted,
                     onClear: _onSearchClear,
                   ),
+                  // Divider
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Color(0xFFEEEEEE),
+                  ),
                   // Top 3 Coins (centered, only show when not searching)
                   if (!state.isSearching && state.top3Coins.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           RichText(
                             text: const TextSpan(
@@ -217,7 +224,8 @@ class _CoinsScreenState extends State<CoinsScreen> {
                                 TextSpan(text: 'Top '),
                                 TextSpan(
                                   text: '3',
-                                  style: TextStyle(color: Color(0xFF9C27B0)),
+                                  // Landscape: purple number 3
+                                  style: TextStyle(color: Color(0xFFA415E4)),
                                 ),
                                 TextSpan(text: ' rank crypto'),
                               ],
@@ -248,13 +256,14 @@ class _CoinsScreenState extends State<CoinsScreen> {
                       child: _buildEmptySearchState(),
                     )
                   else ...[
-                    // Section Title
+                    // Section Title (landscape - centered)
                     const Padding(
                       padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
                       child: Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: Alignment.center,
                         child: Text(
                           'Buy, sell and hold crypto',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -319,11 +328,18 @@ class _CoinsScreenState extends State<CoinsScreen> {
                     onSubmitted: _onSearchSubmitted,
                     onClear: _onSearchClear,
                   ),
+                  // Divider
+                  const Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Color(0xFFEEEEEE),
+                  ),
                   // Top 3 Coins (centered, only show when not searching)
                   if (!state.isSearching && state.top3Coins.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           RichText(
                             text: const TextSpan(
@@ -336,7 +352,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                                 TextSpan(text: 'Top '),
                                 TextSpan(
                                   text: '3',
-                                  style: TextStyle(color: Color(0xFF9C27B0)),
+                                  style: TextStyle(color: Color(0xFFF44336)),
                                 ),
                                 TextSpan(text: ' rank crypto'),
                               ],
