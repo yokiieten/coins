@@ -1,15 +1,15 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/coins_response.dart';
 
 class CoinRepository {
   static const String baseUrl = 'https://api.coinranking.com/v2';
-  static const String apiKey = ''; // Add your API key here if needed
+  static const String apiKey = 'coinranking83cae6eea1f55d915b0fa3a8b0ac5c157dc4b6d286368dc3';
 
   Future<CoinsResponse> getCoins({
     int limit = 10,
     int offset = 0,
-    String? search,
     String? cursor,
   }) async {
     try {
@@ -17,16 +17,22 @@ class CoinRepository {
         'limit': limit.toString(),
       };
 
-      // Use cursor-based pagination if cursor is provided (recommended)
-      // Otherwise use offset-based pagination
+      // Use cursor-based pagination if cursor is provided (recommended by API)
+      // According to API docs: "Use only one pagination method per request"
       if (cursor != null && cursor.isNotEmpty) {
         queryParams['cursor'] = cursor;
+        if (kDebugMode) {
+          debugPrint('📌 Using CURSOR pagination: ${cursor.substring(0, cursor.length > 20 ? 20 : cursor.length)}...');
+        }
       } else if (offset > 0) {
         queryParams['offset'] = offset.toString();
-      }
-
-      if (search != null && search.isNotEmpty) {
-        queryParams['search'] = search;
+        if (kDebugMode) {
+          debugPrint('📌 Using OFFSET pagination: offset=$offset, limit=$limit');
+        }
+      } else {
+        if (kDebugMode) {
+          debugPrint('📌 Initial load: limit=$limit');
+        }
       }
 
       final uri = Uri.parse('$baseUrl/coins').replace(
@@ -41,13 +47,37 @@ class CoinRepository {
         headers['x-access-token'] = apiKey;
       }
 
+      // Log curl command for debugging
+      _logCurlCommand(uri, headers);
+
       final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
         try {
           final jsonData = json.decode(response.body);
           if (jsonData is Map<String, dynamic>) {
-            return CoinsResponse.fromJson(jsonData);
+            final coinsResponse = CoinsResponse.fromJson(jsonData);
+            
+            // Log pagination info for debugging
+            if (kDebugMode) {
+              final pagination = coinsResponse.data.pagination;
+              debugPrint('📊 API Response: '
+                  'coins=${coinsResponse.data.coins.length}, '
+                  'pagination=${pagination != null ? "exists" : "null"}, '
+                  'hasNextPage=${pagination?.hasNextPage ?? false}, '
+                  'nextCursor=${pagination?.nextCursor != null ? "exists" : "null"}, '
+                  'limit=${pagination?.limit ?? 0}');
+              
+              // Log raw pagination data if exists
+              if (jsonData['data'] != null && 
+                  jsonData['data'] is Map && 
+                  (jsonData['data'] as Map)['pagination'] != null) {
+                final rawPagination = (jsonData['data'] as Map)['pagination'];
+                debugPrint('📋 Raw pagination: $rawPagination');
+              }
+            }
+            
+            return coinsResponse;
           } else {
             throw Exception('Invalid response format');
           }
@@ -74,6 +104,9 @@ class CoinRepository {
         headers['x-access-token'] = apiKey;
       }
 
+      // Log curl command for debugging
+      _logCurlCommand(uri, headers);
+
       final response = await http.get(uri, headers: headers);
 
       if (response.statusCode == 200) {
@@ -84,6 +117,30 @@ class CoinRepository {
       }
     } catch (e) {
       throw Exception('Error fetching coin detail: $e');
+    }
+  }
+
+  void _logCurlCommand(Uri uri, Map<String, String> headers) {
+    final buffer = StringBuffer();
+    buffer.writeln('\n╔═══════════════════════════════════════════════════════════╗');
+    buffer.writeln('║                    CURL COMMAND                          ║');
+    buffer.writeln('╚═══════════════════════════════════════════════════════════╝');
+    buffer.write('curl ');
+    buffer.write("'$uri'");
+    
+    // Add headers
+    for (final entry in headers.entries) {
+      // Escape single quotes in header values
+      final escapedValue = entry.value.replaceAll("'", "'\\''");
+      buffer.write(' \\\n  -H \'${entry.key}: $escapedValue\'');
+    }
+    
+    buffer.writeln('\n');
+    
+    if (kDebugMode) {
+      debugPrint(buffer.toString());
+    } else {
+      print(buffer.toString());
     }
   }
 }

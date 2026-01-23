@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/coin_bloc.dart';
@@ -24,30 +25,57 @@ class _CoinsScreenState extends State<CoinsScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    if (kDebugMode) {
+      debugPrint('✅ ScrollController listener added');
+    }
     context.read<CoinBloc>().add(const LoadCoins());
   }
 
   void _onScroll() {
-    if (!_scrollController.hasClients) return;
+    if (!_scrollController.hasClients) {
+      return;
+    }
     
     final position = _scrollController.position;
     final maxScroll = position.maxScrollExtent;
     final currentScroll = position.pixels;
     
-    // Load more when within 200 pixels of bottom
+    // Load more when within 300 pixels of bottom (increased threshold)
     final distanceFromBottom = maxScroll - currentScroll;
 
-    if (distanceFromBottom < 200 && 
+    // Log scroll info when near bottom
+    if (kDebugMode && distanceFromBottom < 500) {
+      debugPrint('📜 Scroll: distanceFromBottom=${distanceFromBottom.toStringAsFixed(1)}, '
+          'maxScroll=${maxScroll.toStringAsFixed(1)}, '
+          'currentScroll=${currentScroll.toStringAsFixed(1)}, '
+          'isLoadingMore=$_isLoadingMore');
+    }
+
+    // Trigger load more when within 300 pixels of bottom
+    if (distanceFromBottom < 300 && 
         !_isLoadingMore && 
         maxScroll > 0) {
       final state = context.read<CoinBloc>().state;
+      
       if (state is CoinLoaded && 
           state.hasMore && 
           !state.isSearching) {
+        if (kDebugMode) {
+          debugPrint('🚀 Triggering LoadMoreCoins: '
+              'coins=${state.coins.length}, '
+              'hasMore=${state.hasMore}, '
+              'nextCursor=${state.nextCursor != null ? "exists" : "null"}');
+        }
         setState(() {
           _isLoadingMore = true;
         });
         context.read<CoinBloc>().add(const LoadMoreCoins());
+      } else if (kDebugMode && distanceFromBottom < 350) {
+        debugPrint('❌ Cannot load more: '
+            'state=${state.runtimeType}, '
+            'hasMore=${state is CoinLoaded ? state.hasMore : "N/A"}, '
+            'isSearching=${state is CoinLoaded ? state.isSearching : "N/A"}, '
+            'coinsCount=${state is CoinLoaded ? state.coins.length : "N/A"}');
       }
     }
   }
@@ -97,17 +125,14 @@ class _CoinsScreenState extends State<CoinsScreen> {
     }
 
     if (state is CoinLoaded) {
+      if (kDebugMode) {
+        debugPrint('📋 Building list: coins=${state.coins.length}, hasMore=${state.hasMore}');
+      }
+      
       return RefreshIndicator(
         onRefresh: _onRefresh,
         child: isLandscape
-            ? NotificationListener<ScrollNotification>(
-                onNotification: (ScrollNotification scrollInfo) {
-                  if (scrollInfo is ScrollUpdateNotification) {
-                    _onScroll();
-                  }
-                  return false;
-                },
-                child: GridView.builder(
+            ? GridView.builder(
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -119,27 +144,6 @@ class _CoinsScreenState extends State<CoinsScreen> {
                   ),
                   itemCount: state.coins.length + (state.hasMore ? 1 : 0),
                   itemBuilder: (context, index) {
-                    // Trigger load more when building near the last item
-                    if (index >= state.coins.length - 3 && 
-                        index < state.coins.length &&
-                        state.hasMore && 
-                        !_isLoadingMore &&
-                        !state.isSearching) {
-                      // Use Future.microtask to avoid calling during build
-                      Future.microtask(() {
-                        if (mounted && !_isLoadingMore) {
-                          final currentState = context.read<CoinBloc>().state;
-                          if (currentState is CoinLoaded && 
-                              currentState.hasMore) {
-                            setState(() {
-                              _isLoadingMore = true;
-                            });
-                            context.read<CoinBloc>().add(const LoadMoreCoins());
-                          }
-                        }
-                      });
-                    }
-                    
                     if (index >= state.coins.length) {
                       return state.hasMore
                           ? const Center(
@@ -149,41 +153,12 @@ class _CoinsScreenState extends State<CoinsScreen> {
                     }
                     return CoinCardCompact(coin: state.coins[index]);
                   },
-                ),
-              )
-            : NotificationListener<ScrollNotification>(
-                onNotification: (ScrollNotification scrollInfo) {
-                  if (scrollInfo is ScrollUpdateNotification) {
-                    _onScroll();
-                  }
-                  return false;
-                },
-                child: ListView.builder(
+                )
+            : ListView.builder(
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
                   itemCount: state.coins.length + (state.hasMore ? 1 : 0),
                   itemBuilder: (context, index) {
-                    // Trigger load more when building near the last item
-                    if (index >= state.coins.length - 2 && 
-                        index < state.coins.length &&
-                        state.hasMore && 
-                        !_isLoadingMore &&
-                        !state.isSearching) {
-                      // Use Future.microtask to avoid calling during build
-                      Future.microtask(() {
-                        if (mounted && !_isLoadingMore) {
-                          final currentState = context.read<CoinBloc>().state;
-                          if (currentState is CoinLoaded && 
-                              currentState.hasMore) {
-                            setState(() {
-                              _isLoadingMore = true;
-                            });
-                            context.read<CoinBloc>().add(const LoadMoreCoins());
-                          }
-                        }
-                      });
-                    }
-                    
                     if (index >= state.coins.length) {
                       return state.hasMore
                           ? const Padding(
@@ -197,7 +172,6 @@ class _CoinsScreenState extends State<CoinsScreen> {
                     return CoinCard(coin: state.coins[index]);
                   },
                 ),
-              ),
       );
     }
 

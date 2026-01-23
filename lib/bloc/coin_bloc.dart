@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../models/coin.dart';
 import '../repository/coin_repository.dart';
@@ -37,18 +38,50 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
         emit(CoinLoading());
       }
 
+      // Load initial coins - get 13 for top 3 + 10 in list
       final response = await repository.getCoins(limit: 13, offset: 0);
 
       final allCoins = response.data.coins;
       final top3Coins = allCoins.take(3).toList();
       final remainingCoins = allCoins.skip(3).toList(); // Take remaining after top 3
 
+      final pagination = response.data.pagination;
+      final nextCursor = pagination?.nextCursor;
+      final stats = response.data.stats;
+      
+      // Determine hasMore:
+      // 1. Use hasNextPage from pagination if available
+      // 2. If pagination is null but we got full limit (13 coins), assume there's more
+      // 3. Also check stats.total to see if there are more coins available
+      bool hasMore = false;
+      if (pagination != null) {
+        hasMore = pagination.hasNextPage;
+      } else {
+        // No pagination object - check if we got full limit and if stats indicate more coins
+        final totalCoins = stats.totalCoins;
+        final loadedCoins = allCoins.length;
+        // If we got exactly the limit we requested, there's likely more
+        // Also check if totalCoins is greater than what we've loaded
+        hasMore = (loadedCoins >= 13) || (totalCoins > loadedCoins);
+      }
+      
+      if (kDebugMode) {
+        debugPrint('✅ Initial load complete: '
+            'allCoins=${allCoins.length}, '
+            'remainingCoins=${remainingCoins.length}, '
+            'pagination=${pagination != null ? "exists" : "null"}, '
+            'hasNextPage=${pagination?.hasNextPage ?? "N/A"}, '
+            'nextCursor=${nextCursor != null ? "exists" : "null"}, '
+            'stats.totalCoins=${stats.totalCoins}, '
+            'calculated hasMore=$hasMore');
+      }
+      
       emit(CoinLoaded(
         coins: remainingCoins,
         top3Coins: top3Coins,
-        hasMore: response.data.pagination?.hasNextPage ?? false,
-        nextCursor: response.data.pagination?.nextCursor,
-        currentOffset: allCoins.length, // Total coins loaded
+        hasMore: hasMore,
+        nextCursor: nextCursor,
+        currentOffset: 13, // Total coins loaded from API
       ));
     } catch (e) {
       emit(CoinError(e.toString()));
@@ -57,41 +90,94 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
 
   Future<void> _onLoadMoreCoins(
       LoadMoreCoins event, Emitter<CoinState> emit) async {
+    if (kDebugMode) {
+      debugPrint('🔄 LoadMoreCoins event triggered');
+    }
+    
     if (state is CoinLoaded) {
       final currentState = state as CoinLoaded;
+      
+      if (kDebugMode) {
+        debugPrint('📊 Current state: hasMore=${currentState.hasMore}, '
+            'isSearching=${currentState.isSearching}, '
+            'coinsCount=${currentState.coins.length}, '
+            'nextCursor=${currentState.nextCursor != null ? "exists" : "null"}, '
+            'currentOffset=${currentState.currentOffset}');
+      }
+      
       if (!currentState.hasMore || 
           currentState.isSearching ||
           currentState.coins.isEmpty) {
+        if (kDebugMode) {
+          debugPrint('❌ Cannot load more: hasMore=${currentState.hasMore}, '
+              'isSearching=${currentState.isSearching}, '
+              'coinsEmpty=${currentState.coins.isEmpty}');
+        }
         return;
       }
 
       try {
-        final response = currentState.nextCursor != null
-            ? // Use cursor-based pagination (recommended by API)
-              await repository.getCoins(
+        // Always prefer cursor-based pagination (recommended by API)
+        // If cursor is not available, use offset-based pagination
+        if (kDebugMode) {
+          debugPrint('🚀 Loading more coins...');
+        }
+        
+        final response = currentState.nextCursor != null && currentState.nextCursor!.isNotEmpty
+            ? await repository.getCoins(
                 limit: 10,
                 cursor: currentState.nextCursor,
               )
-            : // Fallback to offset-based pagination
-              await repository.getCoins(
+            : await repository.getCoins(
                 limit: 10,
-                offset: 3 + currentState.coins.length,
+                offset: currentState.currentOffset,
               );
 
         final newCoins = response.data.coins;
+        if (kDebugMode) {
+          debugPrint('✅ Loaded ${newCoins.length} new coins');
+        }
+        
         if (newCoins.isEmpty) {
           // No more coins to load
+          if (kDebugMode) {
+            debugPrint('⚠️ No more coins to load');
+          }
           emit(currentState.copyWith(hasMore: false));
           return;
         }
 
         final updatedCoins = [...currentState.coins, ...newCoins];
+        final pagination = response.data.pagination;
+        final stats = response.data.stats;
+        
+        // Determine hasMore using same logic as initial load
+        bool hasMore = false;
+        if (pagination != null) {
+          hasMore = pagination.hasNextPage;
+        } else {
+          // No pagination - check if we got full limit and if stats indicate more
+          final totalCoins = stats.totalCoins;
+          final loadedInThisBatch = newCoins.length;
+          hasMore = (loadedInThisBatch >= 10) || (totalCoins > updatedCoins.length);
+        }
+
+        // Update offset: add the number of new coins loaded
+        final newOffset = currentState.currentOffset + newCoins.length;
+
+        if (kDebugMode) {
+          debugPrint('✅ Updated: totalCoins=${updatedCoins.length}, '
+              'newOffset=$newOffset, '
+              'pagination=${pagination != null ? "exists" : "null"}, '
+              'hasNextPage=${pagination?.hasNextPage ?? "N/A"}, '
+              'calculated hasMore=$hasMore');
+        }
 
         emit(currentState.copyWith(
           coins: updatedCoins,
-          hasMore: response.data.pagination?.hasNextPage ?? false,
-          nextCursor: response.data.pagination?.nextCursor,
-          currentOffset: 3 + updatedCoins.length,
+          hasMore: hasMore,
+          nextCursor: pagination?.nextCursor,
+          currentOffset: newOffset,
         ));
       } catch (e) {
         emit(CoinError(e.toString()));
@@ -109,18 +195,29 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
     try {
       emit(CoinLoading());
 
+      // Note: API doesn't support search parameter, so we'll do client-side filtering
+      // Load all coins and filter by name/symbol
+      // For better UX, we'll load a larger batch and filter
       final response = await repository.getCoins(
-        limit: 10,
-        search: event.query,
+        limit: 50,
+        offset: 0,
       );
 
+      // Filter coins by name or symbol (case-insensitive)
+      final query = event.query.toLowerCase();
+      final filteredCoins = response.data.coins.where((coin) {
+        return coin.name.toLowerCase().contains(query) ||
+            coin.symbol.toLowerCase().contains(query);
+      }).toList();
+
       emit(CoinLoaded(
-        coins: response.data.coins,
+        coins: filteredCoins,
         top3Coins: const [],
-        hasMore: response.data.pagination?.hasNextPage ?? false,
-        nextCursor: response.data.pagination?.nextCursor,
+        hasMore: false, // Disable pagination for search results
+        nextCursor: null,
         searchQuery: event.query,
         isSearching: true,
+        currentOffset: 0,
       ));
     } catch (e) {
       emit(CoinError(e.toString()));
@@ -134,6 +231,10 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
 
   Future<void> _onRefreshCoins(
       RefreshCoins event, Emitter<CoinState> emit) async {
+    if (kDebugMode) {
+      debugPrint('🔄 RefreshCoins event triggered (auto-refresh)');
+    }
+    
     if (state is CoinLoaded) {
       final currentState = state as CoinLoaded;
       if (currentState.isSearching) {
@@ -142,9 +243,13 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
           add(SearchCoins(currentState.searchQuery!));
         }
       } else {
-        // Refresh main list
+        // Refresh main list - reload first 13 coins to update prices
+        // Note: This is for price updates only, not for loading more coins
         try {
-          final response = await repository.getCoins(limit: 10, offset: 0);
+          if (kDebugMode) {
+            debugPrint('🔄 Refreshing prices (not loading more)');
+          }
+          final response = await repository.getCoins(limit: 13, offset: 0);
 
           final allCoins = response.data.coins;
           final top3Coins = allCoins.take(3).toList();
@@ -165,7 +270,7 @@ class CoinBloc extends Bloc<CoinEvent, CoinState> {
             top3Coins: updatedTop3,
             hasMore: response.data.pagination?.hasNextPage ?? false,
             nextCursor: response.data.pagination?.nextCursor,
-            currentOffset: 3 + updatedCoins.length,
+            currentOffset: currentState.currentOffset, // Keep current offset
           ));
         } catch (e) {
           // Silently fail on auto-refresh to avoid disrupting user experience
