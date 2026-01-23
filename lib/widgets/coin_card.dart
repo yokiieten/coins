@@ -41,8 +41,18 @@ class CoinCard extends StatelessWidget {
         margin: const EdgeInsets.only(right: 12, top: 6, bottom: 6),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFFF3E5F5), // Light pastel purple background
+          // Item background color from design
+          color: const Color(0xFFFBDAF7),
           borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              // Drop shadow: black @ 10%, X:0, Y:2, Blur:2, Spread:0
+              color: Colors.black.withOpacity(0.1),
+              offset: const Offset(0, 2),
+              blurRadius: 2,
+              spreadRadius: 0,
+            ),
+          ],
         ),
         child: Row(
         children: [

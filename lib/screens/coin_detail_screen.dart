@@ -319,24 +319,14 @@ class _CoinDetailBottomSheetState extends State<CoinDetailBottomSheet> {
         // GO TO WEBSITE Button
         if (_getWebsiteUrl() != null && _getWebsiteUrl()!.isNotEmpty)
           Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withOpacity(0.2),
-                  spreadRadius: 1,
-                  blurRadius: 5,
-                  offset: const Offset(0, -2),
-                ),
-              ],
-            ),
+            // Plain white background, no shadow (per UI)
+            color: Colors.white,
             child: Column(
               children: [
-                // Separator line
+                // Separator line (full width)
                 Container(
                   height: 1,
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                  color: Colors.grey[300],
+                  color: const Color(0xFFEEEEEE),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -345,7 +335,8 @@ class _CoinDetailBottomSheetState extends State<CoinDetailBottomSheet> {
                     child: TextButton(
                       onPressed: _openWebsite,
                       style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF9C27B0), // Purple color
+                        // Text color from UI spec
+                        foregroundColor: const Color(0xFFA415E4),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
