@@ -334,7 +334,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
                     thickness: 1,
                     color: Color(0xFFEEEEEE),
                   ),
-                  // Top 3 Coins (centered, only show when not searching)
+                  // Top 3 Coins (portrait - 3 cards with center padding)
                   if (!state.isSearching && state.top3Coins.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -359,17 +359,15 @@ class _CoinsScreenState extends State<CoinsScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Center(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: state.top3Coins.map((coin) {
-                                return Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 8),
-                                  child: _buildTop3Card(coin),
-                                );
-                              }).toList(),
-                            ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            children: [
+                              _buildTop3Card(state.top3Coins[0]),
+                              const SizedBox(width: 12), // center padding between 1st & 2nd
+                              _buildTop3Card(state.top3Coins[1]),
+                              const SizedBox(width: 12), // center padding between 2nd & 3rd
+                              _buildTop3Card(state.top3Coins[2]),
+                            ],
                           ),
                         ],
                       ),
@@ -432,6 +430,19 @@ class _CoinsScreenState extends State<CoinsScreen> {
     final changeValue = double.tryParse(coin.change) ?? 0.0;
     final isPositive = changeValue >= 0;
 
+    // Responsive width: fit 3 cards in portrait, fixed width in landscape.
+    // Portrait uses explicit middle padding between cards.
+    final screenWidth = MediaQuery.of(context).size.width;
+    final orientation = MediaQuery.of(context).orientation;
+    const double horizontalPadding = 16; // from parent padding
+    const double middleGap = 12; // space between cards (as in design)
+    final bool isLandscape = orientation == Orientation.landscape;
+
+    // Available width for cards in portrait = total - side paddings - 2 gaps
+    final double cardWidth = isLandscape
+        ? 120
+        : (screenWidth - (horizontalPadding * 2) - (middleGap * 2)) / 3;
+
     return InkWell(
       onTap: () {
         showModalBottomSheet(
@@ -448,7 +459,7 @@ class _CoinsScreenState extends State<CoinsScreen> {
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        width: 120,
+        width: cardWidth,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: const Color(0xFFDFCFFF),
